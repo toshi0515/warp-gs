@@ -72,6 +72,23 @@ PLYファイル`assets/models/final.ply` はリポジトリに含まれていま
 
 ウィンドウを閉じるには `Esc` キーを押します。カメラは `W`、`A`、`S`、`D` キーとマウスで操作できます。
 
+### 旋回デモを書き出す
+
+[`scripts/render_orbit.py`](scripts/render_orbit.py) は、同梱の `assets/models/final.ply` の周りをカメラが一周する映像を書き出します。NVIDIA GPU と CUDA 対応の PyTorch は必要ですが、学習・データセット・OpenGL ウィンドウ・gsplat の拡張ビルドは不要です。
+
+```powershell
+# 試し撮り：480×270、8フレームの連番PNG
+uv run python scripts/render_orbit.py --width 480 --height 270 --fps 4 --duration 2 --output-dir outputs/orbit-preview
+
+# README向け：640×360、12fps、12秒のループGIF（FFmpeg不要）
+uv run python scripts/render_orbit.py --width 640 --height 360 --fps 12 --center 0 0.025 0.08 --radius 4.3 --video gif --output-dir outputs/orbit-demo-gif
+
+# 高画質版：1280×720、30fps、12秒のMP4（PATH上にFFmpegとlibx264が必要）
+uv run python scripts/render_orbit.py --center 0 0.025 0.08 --radius 4.3 --video mp4 --output-dir outputs/orbit-demo-mp4
+```
+
+連番PNGは常に保存され、`--video` を指定すると同じディレクトリに `orbit.gif` または `orbit.mp4` も保存されます。再撮影には新しい、または空のディレクトリを指定してください。別モデルは `--ply`、構図は `--center`・`--radius`・`--azimuth`・`--elevation` で調整できます。デフォルトは Z 軸を上とし、Y 軸が上のモデルには `--up-axis y` を指定します。
+
 ---
 
 ## 2. train.py の使い方
