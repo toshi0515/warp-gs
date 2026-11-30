@@ -15,6 +15,16 @@ NEAR_PLANE = 0.1
 
 @wp.func
 def compute_cov3d_wp(scale: wp.vec3, quat: wp.quat) -> wp.mat33:
+    """スケールと回転から3次元共分散行列を計算する
+
+    Args:
+        scale (wp.vec3): 各軸のスケール
+        quat (wp.quat): 回転を表すクォータニオン (w, x, y, z の順)
+
+    Returns:
+        wp.mat33: 3次元共分散行列
+    """
+    # スケール行列(対角行列)を構築
     S = wp.mat33(scale[0], 0.0, 0.0, 0.0, scale[1], 0.0, 0.0, 0.0, scale[2])
     quat_norm_sq = quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3]
     inv_quat_norm = 1.0 / wp.sqrt(wp.max(quat_norm_sq, 1e-12))
@@ -52,6 +62,23 @@ def compute_gaussian_screen_data_wp(
     screen_w: float,
     screen_h: float,
 ) -> GaussianScreenData:
+    """3次元ガウシアンを画面へ投影し、描画に必要な情報を計算する
+
+    Args:
+        mean (wp.vec3): ガウシアンの中心座標
+        cov3d (wp.mat33): 3次元共分散行列
+        view_matrix (wp.mat44): ワールド座標からカメラ座標への変換行列
+        fx (float): 水平方向の焦点距離 (ピクセル単位)
+        fy (float): 垂直方向の焦点距離 (ピクセル単位)
+        cx (float): 主点のx座標 (ピクセル単位)
+        cy (float): 主点のy座標 (ピクセル単位)
+        screen_w (float): 画面の幅
+        screen_h (float): 画面の高さ
+
+    Returns:
+        GaussianScreenData: 画面左上を原点とする中心のピクセル座標, カメラ座標系のz成分 (深度),
+            2次元共分散行列の対角成分と逆行列の独立成分
+    """
     mean_h = wp.vec4(mean[0], mean[1], mean[2], 1.0)
     t_cam_h = view_matrix @ mean_h
 
@@ -131,6 +158,27 @@ def preprocess_kernel(
     out_tile_rect: wp.array[wp.vec4i],  # (min_x, min_y, max_x, max_y)
     out_tiles_touched: wp.array[wp.int32],
 ):
+    """ガウシアンをカリングし, タイル描画に必要な情報を元のガウシアンインデックスで出力する
+
+    Args:
+        means (wp.array[wp.vec3]): ガウシアンの中心座標
+        scales (wp.array[wp.vec3]): 各軸のスケール
+        quats (wp.array[wp.quat]): 回転を表すクォータニオン (w, x, y, z の順)
+        view_matrix_arr (wp.array[wp.mat44]): 先頭要素がワールド座標からカメラ座標への変換行列
+        fx (float): 水平方向の焦点距離 (ピクセル単位)
+        fy (float): 垂直方向の焦点距離 (ピクセル単位)
+        cx (float): 主点のx座標 (ピクセル単位)
+        cy (float): 主点のy座標 (ピクセル単位)
+        screen_w (float): 画面の幅
+        screen_h (float): 画面の高さ
+        tiles_per_row (int): 横方向のタイル数
+        tiles_per_col (int): 縦方向のタイル数
+        out_cov2d_inv (wp.array[wp.vec3]): 2次元共分散行列の逆行列を表す3成分の出力先
+        out_mu_pixel (wp.array[wp.vec2]): 画面上の中心座標の出力先 (左上原点, ピクセル単位)
+        out_depth (wp.array[wp.float32]): カメラ座標系のz成分 (深度) の出力先
+        out_tile_rect (wp.array[wp.vec4i]): 重なるタイル範囲の出力先 (最大タイル座標を含む)
+        out_tiles_touched (wp.array[wp.int32]): 重なるタイル数の出力先 (カリングされた場合は0)
+    """
     tid = wp.tid()
 
     # 可視外のデフォルト値, 早期returnする全パスでこれが有効になる
@@ -186,6 +234,17 @@ def duplicate_kernel(
     pair_keys: wp.array[wp.uint64],
     pair_values: wp.array[wp.int32],
 ):
+    """ガウシアンを重なる各タイルへ複製し, ソート用ペアを作成する
+
+    Args:
+        tile_rect (wp.array[wp.vec4i]): 各ガウシアンが重なるタイル範囲 (最大タイル座標を含む)
+        tiles_touched (wp.array[wp.int32]): 各ガウシアンが重なるタイル数
+        depth (wp.array[wp.float32]): カメラ座標系のz成分 (深度)
+        offsets (wp.array[wp.int32]): 各ガウシアンの書き込み開始位置
+        tiles_per_row (int): 横方向のタイル数
+        pair_keys (wp.array[wp.uint64]): タイルIDと深度をまとめたキーの出力先
+        pair_values (wp.array[wp.int32]): ガウシアンインデックスの出力先
+    """
     # offsetsで確定した書き込み位置に書き込む
     tid = wp.tid()
 
@@ -218,6 +277,13 @@ def compute_tile_range_kernel(
     total_pairs: int,
     tile_ranges: wp.array[wp.vec2i],
 ):
+    """ソート済みペアから各タイルの担当範囲を計算する
+
+    Args:
+        pair_keys (wp.array[wp.uint64]): タイルIDを含むソート済みキー
+        total_pairs (int): 有効なペア数
+        tile_ranges (wp.array[wp.vec2i]): 各タイルの開始位置と終了位置の出力先 (終了位置は範囲に含まない)
+    """
     tid = wp.tid()
     if tid >= total_pairs:
         return
@@ -255,6 +321,24 @@ def render_kernel(
     final_T: wp.array2d[wp.float32],  # 最終的な透過率
     last_contributor: wp.array2d[wp.int32],  # 最後に寄与したガウシアンのインデックス
 ):
+    """ピクセルごとにガウシアンを深度順に合成し, RGB画像と逆伝播用の情報を出力する
+
+    Args:
+        tile_ranges (wp.array[wp.vec2i]): 各タイルが参照するペアの範囲 (終了位置は範囲に含まない)
+        pair_values (wp.array[wp.int32]): ソート済みガウシアンインデックス
+        cov2d_inv (wp.array[wp.vec3]): 2次元共分散行列の逆行列を表す3成分
+        mu_pixel (wp.array[wp.vec2]): 画面上の中心座標 (左上原点, ピクセル単位)
+        colors (wp.array[wp.vec3]): ガウシアンの色
+        opacities (wp.array[wp.float32]): ガウシアンの不透明度
+        screen_w (int): 画面の幅
+        screen_h (int): 画面の高さ
+        tiles_per_row (int): 横方向のタイル数
+        bg_color (wp.vec3): 背景色
+        image (wp.array2d[wp.vec3]): RGB画像の書き込み先 (screen_h, screen_w)
+        final_T (wp.array2d[wp.float32]): 各ピクセルの合成終了時の透過率の出力先
+        last_contributor (wp.array2d[wp.int32]): 各ピクセルで最後に寄与したペアのインデックスの出力先
+            (pair_values内の位置, 寄与がなければ-1)
+    """
 
     px, py = wp.tid()
 
