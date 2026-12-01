@@ -413,6 +413,28 @@ def backward_render_kernel(
     grad_colors: wp.array[wp.vec3],
     grad_opacities: wp.array[wp.float32],
 ):
+    """ピクセルごとにガウシアンを合成時と逆の順序でたどり, 各ガウシアンの勾配を累積する
+
+    Args:
+        tile_ranges (wp.array[wp.vec2i]): 各タイルが参照するペアの範囲 (終了位置は範囲に含まない)
+        pair_values (wp.array[wp.int32]): ソート済みガウシアンインデックス
+        cov2d_inv (wp.array[wp.vec3]): 2次元共分散行列の逆行列を表す3成分
+        mean_pixel (wp.array[wp.vec2]): 画面上の中心座標 (左上原点, ピクセル単位)
+        colors (wp.array[wp.vec3]): ガウシアンの色
+        opacities (wp.array[wp.float32]): ガウシアンの不透明度
+        final_T (wp.array2d[wp.float32]): 順伝播で保存した各ピクセルの合成終了時の透過率
+        last_contributor (wp.array2d[wp.int32]): 各ピクセルで最後に寄与したペアのインデックス
+            (pair_values内の位置, 寄与がなければ-1)
+        grad_image (wp.array2d[wp.vec3]): RGB画像に対する上流勾配 (screen_h, screen_w)
+        screen_w (int): 画面の幅
+        screen_h (int): 画面の高さ
+        tiles_per_row (int): 横方向のタイル数
+        bg_color (wp.vec3): 背景色
+        grad_cov2d_inv (wp.array[wp.vec3]): 逆共分散行列の3成分に対する勾配の加算先
+        grad_mean_pixel (wp.array[wp.vec2]): 画面上の中心座標に対する勾配の加算先
+        grad_colors (wp.array[wp.vec3]): ガウシアンの色に対する勾配の加算先
+        grad_opacities (wp.array[wp.float32]): ガウシアンの不透明度に対する勾配の加算先
+    """
 
     px, py = wp.tid()
     if px >= screen_w or py >= screen_h:
