@@ -2,7 +2,7 @@
 
 ![学習済みのLegoシーンをカメラが一周する3D Gaussian Splattingのデモ](assets/demo/orbit.gif)
 
-*本リポジトリのコードでトレーニングしたNeRF Synthetic の Lego シーン*
+*本リポジトリのコードでトレーニングした NeRF Synthetic の Lego シーン（[元モデルと素材ライセンス](assets/README.md)）*
 
 WarpGS は、3D Gaussian Splatting（3DGS）の描画と逆伝播を [NVIDIA Warp](https://github.com/NVIDIA/warp) (PythonからCUDA C++にJITコンパイルするライブラリ)で自作した個人開発プロジェクトです。
 
@@ -46,3 +46,11 @@ uv run python viewers/01_pointcloud_viewer.py
 ## 実装範囲とAIの利用
 
 各ビューアと描画・逆伝播カーネルは手書きし、デバッグの一部にAIを利用しました。学習コード（`train.py`、`model.py`、`dataset.py`）と README の作成にはAIを利用しました。
+
+## ライセンス
+
+Copyright (C) 2026 Toshi-0515
+
+WarpGS の自作コードは [GNU General Public License v3.0 またはそれ以降](LICENSE)（`GPL-3.0-or-later`）で公開しています。外部ライブラリには、それぞれのライセンスが適用されます。
+
+同梱の学習済みモデル [`final.ply`](assets/models/final.ply) とデモ GIF [`orbit.gif`](assets/demo/orbit.gif) は、コードの GPL の対象外です。素材の利用・再配布には表示・非営利の条件があります。出典と条件は [`assets/README.md`](assets/README.md) を参照してください。

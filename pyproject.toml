@@ -3,6 +3,8 @@ name = "warpgs"
 version = "0.1.0"
 description = "Differentiable 3D Gaussian Splatting rasterizer in NVIDIA Warp, with a moderngl viewer"
 readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [
     { name = "Toshi-0515", email = "161176815+toshi0515@users.noreply.github.com" }
 ]
